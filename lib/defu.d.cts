@@ -10,9 +10,6 @@ declare function defuProxy<Source extends _Input, Defaults extends Array<_Input 
 
 declare namespace defuProxy {
 	export type { Defu, DefuFn, DefuInstance };
-	export var fn: DefuFn;
-	export var arrayFn: DefuFn;
-	export function extend(merger?: (...args: any[]) => any): DefuFn;
 	var _default: DefuInstance;
 	export { _default as default };
 	export var defu: DefuInstance;

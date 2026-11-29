@@ -7,6 +7,12 @@ import * as asteriskImport from "./fixtures/";
 const nonObject = [null, undefined, [], false, true, 123];
 
 describe("defu", () => {
+  it("should not declare removed methods on the defu function", () => {
+    expectTypeOf(defu).not.toHaveProperty("fn");
+    expectTypeOf(defu).not.toHaveProperty("arrayFn");
+    expectTypeOf(defu).not.toHaveProperty("extend");
+  });
+
   it("should copy only missing properties defaults", () => {
     const result = defu({ a: "c" }, { a: "bbb", d: "c" });
     expect(result).toEqual({ a: "c", d: "c" });
