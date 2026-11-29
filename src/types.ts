@@ -51,9 +51,6 @@ export interface DefuInstance {
     source: Source | IgnoredInput,
     ...defaults: Defaults
   ): Defu<Source, Defaults>;
-  fn: DefuFn;
-  arrayFn: DefuFn;
-  extend(merger?: Merger): DefuFn;
 }
 
 export type MergeArrays<Destination, Source> =
