@@ -313,17 +313,28 @@ describe("defu", () => {
         `import defu = require(${JSON.stringify(entryCjs)});\nconst res = defu({ x: 1 }, { y: 2 });\nconst custom = defu.createDefu();\nvoid res; void custom;\n`,
         "utf8",
       );
-      const program = ts.createProgram([probe], {
-        noEmit: true,
-        strict: true,
-        module: ts.ModuleKind.NodeNext,
-        moduleResolution: ts.ModuleResolutionKind.NodeNext,
-        skipLibCheck: false,
-      });
-      const diagnostics = ts
-        .getPreEmitDiagnostics(program)
-        .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
-      expect(diagnostics).toEqual([]);
+      const configs = [
+        {
+          module: ts.ModuleKind.NodeNext,
+          moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        },
+        {
+          module: ts.ModuleKind.Node16,
+          moduleResolution: ts.ModuleResolutionKind.Node16,
+        },
+      ];
+      for (const config of configs) {
+        const program = ts.createProgram([probe], {
+          noEmit: true,
+          strict: true,
+          skipLibCheck: false,
+          ...config,
+        });
+        const diagnostics = ts
+          .getPreEmitDiagnostics(program)
+          .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+        expect(diagnostics).toEqual([]);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
