@@ -1,3 +1,7 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import ts from "typescript";
 import { expectTypeOf } from "expect-type";
 import { it, describe, expect } from "vitest";
 import { defu, createDefu, defuFn, defuArrayFn } from "../src/defu";
@@ -270,5 +274,34 @@ describe("defu", () => {
         nested: 1,
       },
     });
+  });
+
+  it("type-checks CommonJS declarations under NodeNext without skipLibCheck (#204)", () => {
+    const ctsEntry = resolve("lib/defu.d.cts").replaceAll("\\", "/");
+    const mtsEntry = resolve("dist/defu.d.mts");
+    expect(existsSync(mtsEntry)).toBe(true);
+
+    const dir = mkdtempSync(join(tmpdir(), "defu-nodenext-"));
+    try {
+      const probe = join(dir, "probe.cts");
+      writeFileSync(
+        probe,
+        `import defu = require(${JSON.stringify(ctsEntry.replace(/\.d\.cts$/, ".cjs"))});\nconst res = defu({ x: 1 }, { y: 2 });\nconst custom = defu.createDefu();\nvoid res; void custom;\n`,
+        "utf8",
+      );
+      const program = ts.createProgram([probe], {
+        noEmit: true,
+        strict: true,
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        skipLibCheck: false,
+      });
+      const diagnostics = ts
+        .getPreEmitDiagnostics(program)
+        .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+      expect(diagnostics).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
