@@ -1,4 +1,4 @@
-import type { Defu, DefuInstance, DefuFn } from "../dist/defu.mts";
+import type { Defu, DefuInstance, DefuFn } from "../dist/defu.mts" with { "resolution-mode": "import" };
 
 type _Input = Record<string | number | symbol, any>;
 type _IgnoredInput = boolean | number | null | any[] | Record<never, any> | undefined;
@@ -16,7 +16,7 @@ declare namespace defuProxy {
 	var _default: DefuInstance;
 	export { _default as default };
 	export var defu: DefuInstance;
-	export var createDefu: typeof import("../dist/defu.mts").createDefu;
+	export var createDefu: typeof import("../dist/defu.mts", { with: { "resolution-mode": "import" } }).createDefu;
 	export var defuFn: DefuFn;
 	export var defuArrayFn: DefuFn;
 }

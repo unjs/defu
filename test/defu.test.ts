@@ -1,3 +1,7 @@
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import ts from "typescript";
 import { expectTypeOf } from "expect-type";
 import { it, describe, expect } from "vitest";
 import { defu, createDefu, defuFn, defuArrayFn } from "../src/defu";
@@ -270,5 +274,69 @@ describe("defu", () => {
         nested: 1,
       },
     });
+  });
+
+  it("type-checks CommonJS declarations under NodeNext without skipLibCheck (#204)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "defu-nodenext-"));
+    try {
+      const mtsEntry = resolve("dist/defu.d.mts");
+      let entryCjs = resolve("lib/defu.cjs").replaceAll("\\", "/");
+      if (!existsSync(mtsEntry)) {
+        const tmpLib = join(dir, "lib");
+        const tmpDist = join(dir, "dist");
+        mkdirSync(tmpLib, { recursive: true });
+        mkdirSync(tmpDist, { recursive: true });
+        copyFileSync(resolve("lib/defu.d.cts"), join(tmpLib, "defu.d.cts"));
+        copyFileSync(resolve("lib/defu.cjs"), join(tmpLib, "defu.cjs"));
+        const dtsProgram = ts.createProgram([resolve("src/defu.ts")], {
+          declaration: true,
+          emitDeclarationOnly: true,
+          target: ts.ScriptTarget.ESNext,
+          module: ts.ModuleKind.ESNext,
+          moduleResolution: ts.ModuleResolutionKind.Bundler,
+          outDir: tmpDist,
+        });
+        dtsProgram.emit(undefined, (fileName, text) => {
+          const mapped = fileName.endsWith(".d.ts") ? `${fileName.slice(0, -5)}.d.mts` : fileName;
+          writeFileSync(
+            mapped,
+            text.replace(/from\s+["']\.\/types["']/g, 'from "./types.mjs"'),
+            "utf8",
+          );
+        });
+        entryCjs = join(tmpLib, "defu.cjs").replaceAll("\\", "/");
+      }
+
+      const probe = join(dir, "probe.cts");
+      writeFileSync(
+        probe,
+        `import defu = require(${JSON.stringify(entryCjs)});\nconst res = defu({ x: 1 }, { y: 2 });\nconst custom = defu.createDefu();\nvoid res; void custom;\n`,
+        "utf8",
+      );
+      const configs = [
+        {
+          module: ts.ModuleKind.NodeNext,
+          moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        },
+        {
+          module: ts.ModuleKind.Node16,
+          moduleResolution: ts.ModuleResolutionKind.Node16,
+        },
+      ];
+      for (const config of configs) {
+        const program = ts.createProgram([probe], {
+          noEmit: true,
+          strict: true,
+          skipLibCheck: false,
+          ...config,
+        });
+        const diagnostics = ts
+          .getPreEmitDiagnostics(program)
+          .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+        expect(diagnostics).toEqual([]);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
