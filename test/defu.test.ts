@@ -39,6 +39,27 @@ describe("defu", () => {
     expectTypeOf(result).toMatchTypeOf<{ array: string[] }>();
   });
 
+  it("should merge symbol keys", () => {
+    const [a, b, c] = [Symbol("a"), Symbol("b"), Symbol("c")];
+    const result = defu({ [a]: "a", [c]: ["a", "b"] }, { [a]: "bbb", [b]: "c", [c]: ["c", "d"] });
+    expect(result).toEqual({ [a]: "a", [b]: "c", [c]: ["a", "b", "c", "d"] });
+  });
+
+  it("should merge nested objects under symbol keys", () => {
+    const nested = Symbol("nested");
+    const result = defu({ [nested]: { x: 1 } }, { [nested]: { y: 2 } });
+    expect(result).toEqual({ [nested]: { x: 1, y: 2 } });
+  });
+
+  it("should ignore non-enumerable symbol keys", () => {
+    const hidden = Symbol("hidden");
+    const base: Record<symbol, unknown> = {};
+    Object.defineProperty(base, hidden, { value: "base", enumerable: false });
+
+    expect(defu(base, { [hidden]: "default" })[hidden]).toBe("default");
+    expect(Object.getOwnPropertySymbols(defu(base, {}))).not.toContain(hidden);
+  });
+
   it("should correctly type differing array values", () => {
     const item1 = { name: "Name", age: 21 };
     const item2 = { name: "Name", age: "42" };

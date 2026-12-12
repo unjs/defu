@@ -9,12 +9,22 @@ function _defu<T>(baseObject: T, defaults: any, namespace = ".", merger?: Merger
 
   const object = { ...defaults };
 
-  for (const key of Object.keys(baseObject as Record<string, any>)) {
+  // Spread above already copies enumerable symbol keys from defaults, so
+  // iterate own enumerable symbol keys of the base object as well.
+  // Object.keys() alone would let default symbol values win over the base.
+  const keys: Array<string | symbol> = [
+    ...Object.keys(baseObject as Record<string, any>),
+    ...Object.getOwnPropertySymbols(baseObject).filter((sym) =>
+      Object.prototype.propertyIsEnumerable.call(baseObject, sym),
+    ),
+  ];
+
+  for (const key of keys) {
     if (key === "__proto__" || key === "constructor") {
       continue;
     }
 
-    const value = (baseObject as Record<string, any>)[key];
+    const value = (baseObject as Record<string | symbol, any>)[key];
 
     if (value === null || value === undefined) {
       continue;
